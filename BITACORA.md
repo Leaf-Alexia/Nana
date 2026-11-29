@@ -319,3 +319,33 @@ Registro cronológico del qué y el porqué. El estado actual vive en la entrada
 **Validación:** `npm run build` limpio. Probado en Chrome de escritorio (servidor de desarrollo, base nueva): lista a mano y con básicos → palomear → «ya compré» → despensa; captura de compra con cantidades; 11 recetas sugeridas con la despensa de prueba; antojo con faltante → lista; antojo desconocido → lista; sesión de cocina con chat, recarga de página y cierre con «se acabó»; exportar e importar (archivo inválido rechazado, texto con HTML mostrado como texto); sin desbordes horizontales ni errores de consola. **No probado en el celular** — compuertas abiertas de los pasos 2, 3a y 4: registrar la compra real, ver si las sugerencias son razonables y si el flujo se siente cómodo con el pulgar. Los tiempos de receta siguen «a validar».
 
 **Pendiente:** paso 3b (adaptador Gemini: texto libre, chat real, leer la foto de la lista) y la semana de uso real.
+
+---
+
+## 2026-11-29 — Paso 3b: Gemini opcional, atajo de mantener presionado y UX ratificada
+
+**Qué pasó:** el usuario pidió publicar para probar en el celular (push hecho), ratificó los tres cambios de UX de la pregunta #9, pidió que mantener presionado algo de la despensa ofrezca quitarlo, y pidió el paso a paso para conectar Gemini. Como la app no tenía dónde pegar una clave, se construyó el paso 3b completo.
+
+**Cambios:**
+- **Capa adaptadora** (`src/llm/`): `gemini.js` (lo único que habla con Google), `provider.js` (clave, validación de respuestas, mensajes de error) y `prompts.js` (prompts en español, como datos). Configuración en `src/data/config.js`.
+- **Ajustes:** campo para pegar la clave con «Guardar y probar» (hace una petición real; si Google la rechaza no se guarda), «Probar conexión» y «Quitar la clave». Incluye el paso a paso corto y la nota de privacidad.
+- **Con clave, Nana usa Gemini para:** entender texto libre al añadir a la despensa; el antojo que la tabla local no cubre del todo («tacos al pastor»); inventar platillos cuando se acaban las ideas locales («Invéntame algo nuevo»); el chat de cocina, con la receta, los pasos hechos y la despensa como contexto; y leer la foto de una lista o ticket (botón 📷), que se achica a 1280 px antes de enviarse.
+- **Las recetas de Gemini** se cruzan con la despensa igual que las locales (mismo cálculo de faltantes) y se recuerdan las últimas 20 en el dispositivo.
+- **Despensa:** mantener presionado un renglón abre el atajo «Se acabó — a la lista / Solo quitar». Tocar sigue abriendo la edición.
+
+**Decisiones y porqués:**
+- **Todo con Gemini tiene respaldo local.** Si falla (sin internet, límite gratuito, respuesta rara) Nana resuelve con su cerebro integrado y lo avisa. Los botones de problema del chat son siempre locales: instantáneos y sin gastar cuota.
+- **Lo local primero cuando ya alcanza.** Un antojo que la tabla tiene tal cual no llama a Gemini; las ideas locales se agotan antes de inventar. Menos espera y menos cuota.
+- **Modelo `gemini-flash-latest` (alias), no un nombre fijo.** Google retira modelos cada pocos meses (el 1-dic-2026 redirige `gemini-2.5-flash`); el alias evita que la app se rompa sola. Costo: el modelo puede cambiar de comportamiento sin aviso; si pasa, se fija `gemini-3.8-flash` en `config.js`.
+- **Sin «modo JSON» del API.** La documentación de noviembre 2026 mueve esa opción a otra interfaz (Interactions) y no la confirma en `generateContent`. Se pide JSON en el prompt y se valida en `provider.js` (un reintento, luego error amable). Tampoco se manda `temperature`: los modelos nuevos lo ignoran y Google avisó que lo rechazará.
+- **La clave va en encabezado (`x-goog-api-key`), nunca en la dirección**, vive en `localStorage` del dispositivo y no entra en el respaldo JSON. La documentación de Google recomienda no exponer claves en apps web; aquí la clave es del propio usuario, la pega él y no está en el código — es el riesgo aceptado en la decisión #11. Riesgo residual: cualquier otra página publicada bajo el mismo dominio `github.io` de la cuenta podría leerla.
+- **Privacidad dicha en la pantalla:** con clave, lo que se escribe, los nombres de la despensa y las fotos viajan a Google, y en el plan gratuito Google puede usarlos para mejorar sus productos. Sin clave, nada sale del teléfono.
+- **El atajo de mantener presionado exige que el toque empiece en el botón.** El menú aparece bajo el dedo que sigue presionando; sin ese candado, al soltar se podía borrar algo sin querer.
+
+**Validación:** `npm run build` limpio. En Chrome de escritorio:
+- **Contra Google de verdad** (clave inventada): la petición sale del navegador y llega (no hay bloqueo entre sitios), y Google contesta «API key not valid»; la app lo muestra y no guarda la clave.
+- **Con un simulador de Gemini** (no había clave real): conectar; texto libre con el JSON envuelto en bloque de código; antojo nuevo con faltantes a la lista; primera respuesta inválida → reintento → recetas nuevas; chat con contexto y turnos alternados; foto de 3000×2000 reducida antes de enviarse; texto con HTML mostrado como texto; límite gratuito y falta de red → respaldo local con aviso.
+- **Mantener presionado:** el toque corto edita, mover el dedo no abre nada, mantener abre el atajo, soltar encima no borra, tocar sí.
+
+**Compuertas abiertas (no verificado):** nunca se probó con una clave real. Falta confirmar en el celular (a) que una clave nueva de AI Studio funciona desde la app — desde mayo de 2026 las claves nuevas son de tipo «auth key» y la documentación no dice si sirven desde una página web; (b) que el alias `gemini-flash-latest` responde y acepta imagen; (c) qué tan bien lee letra a mano; (d) el gesto de mantener presionado con el dedo (solo se simuló). Si (a) falla, el mensaje de Ajustes muestra lo que dijo Google y con eso se corrige.
+

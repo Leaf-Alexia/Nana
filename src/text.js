@@ -44,3 +44,9 @@ export function capitalize(text) {
   const t = String(text).trim();
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
+
+// Lista en español: ['a'] → «a»; ['a','b'] → «a y b»; ['a','b','c'] → «a, b y c».
+export function listText(items) {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;
+}

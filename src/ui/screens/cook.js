@@ -10,6 +10,7 @@ import {
   toggleRecipe, sendMissing, startCooking, askMoreIdeas, setState
 } from '../../state.js';
 import { guessCategory, categoryColor } from '../../data/categories.js';
+import { listText } from '../../text.js';
 
 export function renderCook(state) {
   const screen = el('div', { class: 'screen' });
@@ -32,6 +33,8 @@ export function renderCook(state) {
     buttonColor: 'var(--origin-antojo)',
     onSubmit: submitCraving
   }));
+
+  if (state.busy === 'craving') body.append(nanaNote('Déjame pensar cómo se prepara eso…'));
 
   // Antojo que Nana no se sabe: respuesta honesta + salida útil
   if (state.cravingMiss) {
@@ -58,6 +61,10 @@ export function renderCook(state) {
         el('span', { style: 'margin-left:auto;font-size:13px;color:var(--ink-soft);flex:none' }, `~${r.minutes} min`)
       )
     );
+    // Etiquetas: de dónde salió la tarjeta (tu antojo / idea de Gemini)
+    if (r.fromGemini && !r.antojo) {
+      card.append(el('span', { class: 'chip', style: 'background:var(--postit-yellow);align-self:flex-start' }, 'idea nueva'));
+    }
     if (r.antojo) {
       card.append(el('div', { style: 'display:flex;align-items:center;gap:8px' },
         el('span', { class: 'chip', style: 'background:var(--origin-antojo)' }, 'tu antojo'),
@@ -89,10 +96,10 @@ export function renderCook(state) {
       card.append(el('button', {
         style: `${badge};background:var(--origin-antojo);border:1.5px solid rgba(0,0,0,.25);cursor:pointer;min-height:44px`,
         onClick: () => sendMissing(r.id)
-      }, `Te falta: ${r.missing.join(' y ')} — toca y va a la lista`));
+      }, `Te falta: ${listText(r.missing)} — toca y va a la lista`));
     } else {
       card.append(el('div', { style: `${badge};background:var(--origin-manual);border:1px solid rgba(0,0,0,.2)` },
-        r.missing.length === 1 ? `✓ ${r.missing[0]} ya está en tu lista` : `✓ ${r.missing.join(' y ')} ya están en tu lista`));
+        r.missing.length === 1 ? `✓ ${r.missing[0]} ya está en tu lista` : `✓ ${listText(r.missing)} ya están en tu lista`));
     }
 
     // Pasos (abiertos o botón «Ver pasos»)
@@ -116,10 +123,14 @@ export function renderCook(state) {
   }
 
   // Respuesta de Nana al pedir más ideas (post-it verde = su voz)
+  if (state.busy === 'ideas') body.append(nanaNote('Estoy pensando qué más sale con lo que tienes…'));
   if (state.ideasNote) body.append(nanaNote(state.ideasNote));
 
-  if (state.pantry.length && (hasMore || !state.ideasNote)) {
-    body.append(el('button', { class: 'btn-secondary', onClick: askMoreIdeas }, 'Recomiéndame otras cosas, Nana'));
+  // El botón de más ideas: mientras queden recetas de la tabla las muestra;
+  // cuando se acaban, con Gemini conectado inventa platillos nuevos.
+  if (state.pantry.length && state.busy !== 'ideas' && (hasMore || state.brainOn || !state.ideasNote)) {
+    body.append(el('button', { class: 'btn-secondary', onClick: askMoreIdeas },
+      !hasMore && state.brainOn ? 'Invéntame algo nuevo, Nana' : 'Recomiéndame otras cosas, Nana'));
   }
 
   screen.append(body);

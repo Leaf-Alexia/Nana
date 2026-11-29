@@ -25,7 +25,7 @@ const NAME_TO_CATEGORY = {
   'atun': 'proteins', 'sardina': 'proteins', 'salchicha': 'proteins', 'jamon': 'proteins',
   'chorizo': 'proteins', 'tocino': 'proteins', 'camaron': 'proteins',
   // Verduras
-  'jitomate': 'vegetables', 'tomate': 'vegetables', 'cebolla': 'vegetables', 'ajo': 'vegetables',
+  'jitomate': 'vegetables', 'tomate': 'vegetables', 'cebolla': 'vegetables', 'cebollita': 'vegetables', 'ajo': 'vegetables',
   'cilantro': 'vegetables', 'chile': 'vegetables', 'jalapeno': 'vegetables', 'serrano': 'vegetables',
   'papa': 'vegetables', 'zanahoria': 'vegetables', 'calabaza': 'vegetables', 'calabacita': 'vegetables',
   'lechuga': 'vegetables', 'chicharo': 'vegetables', 'elote': 'vegetables', 'nopal': 'vegetables',

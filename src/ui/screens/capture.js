@@ -24,13 +24,17 @@ export function renderCapture(state) {
   });
   textarea.value = state.captureDraft;
   body.append(textarea);
+  // Con Gemini conectado, entender el texto tarda un par de segundos:
+  // mientras tanto el botón avisa y no se puede tocar dos veces.
+  const thinking = state.busy === 'capture';
   body.append(el('button', {
     class: 'btn-secondary', style: 'background:var(--postit-yellow)',
+    disabled: thinking ? '' : null,
     onClick: () => {
       if (!textarea.value.trim()) { textarea.focus(); return; }
       addCaptureText(textarea.value);
     }
-  }, 'Apúntalo, Nana'));
+  }, thinking ? 'Nana está leyendo…' : 'Apúntalo, Nana'));
 
   // 2) Básicos de un toque: los que no tienes ni has apuntado en esta tanda
   const picker = basicsPicker({

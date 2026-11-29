@@ -3,9 +3,11 @@
 // renglón — el color dice QUÉ es cada cosa (pedido del usuario, 2026-07-21).
 // Tocar un renglón lo abre con tres salidas: guardar el cambio, «se acabó»
 // (pasa a la lista de compras) o «ya no tengo esto» (solo se borra).
-import { el } from '../dom.js';
+// Mantenerlo presionado es el atajo para quitar sin pasar por la edición
+// (pedido del usuario, 2026-11-29).
+import { el, onLongPress } from '../dom.js';
 import { screenHead, nanaNote } from './common.js';
-import { go, startEdit, setState, updatePantryItem, deletePantryItem, ranOut } from '../../state.js';
+import { go, startEdit, startQuick, setState, updatePantryItem, deletePantryItem, ranOut } from '../../state.js';
 import { CATEGORIES, categoryColor } from '../../data/categories.js';
 
 export function renderPantry(state) {
@@ -27,7 +29,7 @@ export function renderPantry(state) {
   if (!state.pantry.length) {
     body.append(nanaNote('Tu despensa está vacía. Cuéntame qué compraste y yo lo acomodo; con eso ya te digo qué cocinar.'));
   } else {
-    body.append(el('div', { class: 'empty-hint' }, 'Toca algo para corregirlo o avisar que se acabó.'));
+    body.append(el('div', { class: 'empty-hint' }, 'Toca algo para corregirlo. Mantenlo presionado para quitarlo rápido.'));
   }
 
   // Grupos en el orden del catálogo. Lo que traiga una categoría desconocida
@@ -67,14 +69,29 @@ export function renderPantry(state) {
         continue;
       }
 
-      // Renglón normal: tocarlo abre la edición
-      body.append(el('button', {
-        class: 'item-row', style: `${border};width:100%;text-align:left;cursor:pointer`,
+      // Atajo de quitar (se abre al mantener presionado): dos salidas y cancelar
+      if (state.quickId === it.id) {
+        body.append(el('div', { class: 'item-row', style: `${border};flex-wrap:wrap;gap:8px` },
+          el('span', { class: 'item-name', style: 'flex:1' }, it.name),
+          el('button', { class: 'btn-icon', 'aria-label': 'Cancelar', onClick: () => setState({ quickId: null }) }, '✕'),
+          el('div', { style: 'display:flex;gap:8px;width:100%' },
+            quickButton('Se acabó — a la lista', 'var(--origin-manual)', () => ranOut(it.id)),
+            quickButton('Solo quitar', 'var(--paper)', () => deletePantryItem(it.id))
+          )
+        ));
+        continue;
+      }
+
+      // Renglón normal: tocarlo abre la edición; mantenerlo presionado, el atajo
+      const rowBtn = el('button', {
+        class: 'item-row item-row--press', style: `${border};width:100%;text-align:left;cursor:pointer`,
         'aria-label': `Editar ${it.name}`, onClick: () => startEdit(it.id)
       },
         el('span', { class: 'item-name' }, it.name),
         el('span', { class: 'qty' }, it.qty)
-      ));
+      );
+      onLongPress(rowBtn, () => startQuick(it.id));
+      body.append(rowBtn);
     }
   }
 
@@ -86,4 +103,17 @@ export function renderPantry(state) {
 
   screen.append(body);
   return screen;
+}
+
+// Botón del atajo de quitar. Solo actúa si el toque EMPEZÓ en el botón: el
+// menú aparece debajo del dedo que todavía está presionando, y sin este
+// candado al soltar se podría borrar algo sin querer.
+function quickButton(text, background, action) {
+  let armed = false;
+  return el('button', {
+    class: 'btn-secondary', style: `flex:1;background:${background}`,
+    onPointerdown: () => { armed = true; },
+    onKeydown: () => { armed = true; },
+    onClick: () => { if (armed) action(); }
+  }, text);
 }

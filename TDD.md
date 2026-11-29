@@ -36,8 +36,8 @@
 
 ### Capa adaptadora LLM
 
-- Interfaz única: `parseGroceries(text)`, `suggestRecipes(pantry)`, `inferIngredients(craving)`; capa 2 añade `estimateNutrition(...)`.
-- Implementaciones: `gemini.js`, `ollama.js`, `openrouter.js`. Selección y modelo en config; cambiar de proveedor = una línea.
+- Interfaz única (`src/llm/provider.js`, construida 2026-11-29): `parseGroceries(text)`, `readListPhoto(image)`, `inferRecipe(craving, pantry)`, `suggestRecipes(pantry, known)`, `cookingChat(session, pantry, message)`, `testConnection()`; capa 2 añade `estimateNutrition(...)`. Cada una tiene respaldo en el cerebro local (`src/brain.js`): si el LLM falla, la app sigue.
+- Implementaciones: hoy solo `gemini.js`; `ollama.js` llega en capa 5. Proveedor y modelo en `src/data/config.js`. Se usa el alias `gemini-flash-latest` porque Google retira modelos con frecuencia; no se usa el modo JSON del API ni `temperature` (ver BITACORA 2026-11-29).
 - **Prompts en `src/llm/prompts.js`** (en español, editables como datos, nunca regados en la lógica).
 - **API key**: la ingresa el usuario en la pantalla de ajustes y se guarda solo en su dispositivo. NUNCA en el repo ni en el código.
 - Toda respuesta del LLM se valida contra un esquema antes de usarse; si no cumple, se reintenta una vez y luego se muestra error amable. Nunca insertar respuestas del LLM con `innerHTML` (inyección) — siempre texto o construcción de nodos.
@@ -75,7 +75,7 @@ nana/
 | 4 | Lista de compras + flujo de antojos | "Se me antoja un sándwich de queso" → faltantes correctos en la lista |
 | 5 | Export/import JSON + pulido + una semana de uso real | DoD del MVP completo (CLAUDE.md) |
 
-**Estado al 2026-11-29:** 0–1 ✅ · 2, 3a y la parte local del 4 construidos y probados en escritorio (falta la compuerta en el celular) · el export/import del paso 5 se adelantó y ya funciona · 3b sin empezar. El cerebro local vive en `src/brain.js` (no en `src/llm/`, que queda reservado para el adaptador de Gemini).
+**Estado al 2026-11-29:** 0–1 ✅ · 2, 3a, 3b y 4 construidos y probados en escritorio (falta la compuerta en el celular; el 3b además nunca se probó con una clave real) · el export/import del paso 5 se adelantó y ya funciona · falta la semana de uso real. El cerebro local vive en `src/brain.js` (no en `src/llm/`, que queda reservado para el adaptador de Gemini).
 
 Estimado realista del MVP: **18–25 h efectivas** (≈ 3–4 fines de semana a ritmo hobby).
 

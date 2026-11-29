@@ -6,7 +6,7 @@
 import { el, svg } from '../dom.js';
 import { ICONS } from '../icons.js';
 import { screenHead, addRow, basicsPicker, nanaNote } from './common.js';
-import { toggleShopItem, buyDone, addShopText, addShopBasic, deleteShopItem } from '../../state.js';
+import { toggleShopItem, buyDone, addShopText, addShopBasic, deleteShopItem, readShopPhoto } from '../../state.js';
 import { categoryColor, categoryLabel } from '../../data/categories.js';
 import { ORIGINS, originColor } from '../../data/origins.js';
 
@@ -27,22 +27,25 @@ export function renderList(state) {
 
   // ESCANEAR LISTA (pregunta #8, 2026-11-07): botón de cámara en el encabezado.
   // Sin el atributo `capture`, Android ofrece elegir entre tomar foto o subir
-  // una de la galería. Por ahora solo recibe la foto: leerla requiere Gemini (paso 3b).
+  // una de la galería. La foto la lee Gemini (paso 3b); sin clave, Nana
+  // avisa que la necesita.
   const photoInput = el('input', {
     type: 'file', accept: 'image/*', style: 'display:none',
     onChange: (e) => {
-      if (!e.target.files?.length) return;
-      body.querySelector('.photo-note')?.remove();
-      const note = nanaNote('Ya tengo tu foto, pero todavía no sé leerla: eso llega cuando me conectes la clave de Gemini. Por ahora escríbelo aquí abajo.');
-      note.classList.add('photo-note');
-      body.prepend(note);
+      const file = e.target.files?.[0];
       e.target.value = '';
+      if (file) readShopPhoto(file);
     }
   });
   head.append(photoInput, el('button', {
     class: 'btn-back', 'aria-label': 'Escanear lista con foto',
+    disabled: state.busy === 'photo' ? '' : null,
     onClick: () => photoInput.click()
   }, svg(ICONS.camera)));
+
+  // Aviso de Nana sobre la foto (leyéndola, resultado o por qué no pudo)
+  if (state.busy === 'photo') body.append(nanaNote('Estoy leyendo tu foto… dame unos segundos.'));
+  else if (state.listNote) body.append(nanaNote(state.listNote));
 
   // 1) Escribir lo que falta (una cosa o varias con comas)
   body.append(addRow({

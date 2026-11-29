@@ -7,11 +7,14 @@
 //   3. findByCraving   — busca la receta de un antojo («se me antojan tacos»).
 //   4. answerCooking   — responde accidentes de cocina con la tabla de
 //                        diagnósticos destilada de Salt Fat Acid Heat.
-// Cuando exista el adaptador de Gemini (paso 3b), estas mismas cuatro
-// funciones serán el respaldo sin conexión.
+// Con clave de Gemini (paso 3b, src/llm/) algunas de estas tareas las hace
+// el modelo; estas funciones quedan como respaldo sin conexión, y siguen
+// siendo las que cruzan CUALQUIER receta contra la despensa — también las
+// que inventa Gemini (ver «Recetas de Gemini» más abajo).
 import { RECIPES } from './data/recipes.js';
 import { PANTRY_SYNONYMS, INGREDIENT_LABELS } from './data/pantry_names.js';
 import { guessCategory } from './data/categories.js';
+import { LLM_RECIPE_CACHE } from './data/config.js';
 import { normalize, containsPhrase, sameWord, capitalize } from './text.js';
 
 /* ---------- 1. Vocabulario: nombre del usuario → clave de receta ---------- */
@@ -49,6 +52,7 @@ function finalKey(key) {
 export function label(key) {
   return INGREDIENT_LABELS[key] || key;
 }
+const defaultLabel = label;
 
 /* ---------- 2. Entender una compra escrita o dictada ---------- */
 
@@ -90,7 +94,9 @@ export function parseItems(text) {
 // Arma la tarjeta de una receta contra la despensa: qué usas y qué te falta.
 function evaluate(recipe, have) {
   const required = [...new Set(recipe.required.map(canonical))];
-  const optional = [...new Set(recipe.optional.map(canonical))];
+  const optional = [...new Set(recipe.optional.map(canonical))].filter(k => !required.includes(k));
+  // Las recetas de Gemini traen sus propios nombres para mostrar
+  const label = key => recipe.labels?.[key] || defaultLabel(key);
   const missing = required.filter(k => !have.has(k));
   const usesRequired = required.filter(k => have.has(k));
   const usesOptional = optional.filter(k => have.has(k));
@@ -104,6 +110,7 @@ function evaluate(recipe, have) {
     uses: [...usesRequired, ...usesOptional].map(label),
     missing: missing.map(label),
     steps: recipe.steps.map((s, i) => `${i + 1}. ${s}`),
+    fromGemini: !!recipe.fromGemini,
     hasMain: usesRequired.length > 0,          // ya tienes al menos un obligatorio
     score: usesOptional.length
   };
@@ -129,8 +136,44 @@ export function suggestRecipes(pantry) {
 
 // Una receta concreta contra la despensa (para antojos y para la sesión).
 export function recipeById(id, pantry) {
-  const recipe = RECIPES.find(r => r.id === id);
+  const recipe = RECIPES.find(r => r.id === id) || extraRecipes.find(r => r.id === id);
   return recipe ? evaluate(recipe, pantryKeys(pantry)) : null;
+}
+
+/* ---------- Recetas de Gemini ---------- */
+
+// Las recetas que inventa Gemini se guardan en el dispositivo (las últimas
+// LLM_RECIPE_CACHE) para no volver a pedirlas y para que sigan ahí al
+// recargar. Es el «RecipeSuggestion» del SPEC, en su versión más simple.
+const EXTRA_KEY = 'nana.llm_recipes';
+let extraRecipes = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(EXTRA_KEY));
+  if (Array.isArray(saved)) extraRecipes = saved.filter(r => r && r.id && Array.isArray(r.required) && Array.isArray(r.steps));
+} catch { /* sin recetas guardadas */ }
+
+// Recibe una receta ya validada por provider.js ({title, minutes, required,
+// optional, steps}) y la deja lista para cruzarse con la despensa.
+// Regresa su id. Si ya existía una con el mismo título, se reemplaza.
+export function registerRecipe(raw) {
+  const id = `llm_${normalize(raw.title).replace(/ /g, '_')}`;
+  // labels: cómo mostrar cada ingrediente tal como lo escribió el modelo
+  // («champiñones»), porque la clave interna va sin acentos.
+  const labels = {};
+  for (const name of [...raw.required, ...raw.optional]) labels[canonical(name)] = INGREDIENT_LABELS[canonical(name)] || name;
+  const recipe = {
+    id, name: raw.title, minutes: raw.minutes, side: [],
+    required: raw.required, optional: raw.optional, steps: raw.steps,
+    labels, fromGemini: true
+  };
+  extraRecipes = [recipe, ...extraRecipes.filter(r => r.id !== id)].slice(0, LLM_RECIPE_CACHE);
+  try { localStorage.setItem(EXTRA_KEY, JSON.stringify(extraRecipes)); } catch { /* sin espacio: viven en memoria */ }
+  return id;
+}
+
+// Títulos de todo lo que Nana ya se sabe (para pedirle a Gemini cosas nuevas).
+export function knownTitles() {
+  return [...RECIPES, ...extraRecipes].map(r => r.name);
 }
 
 /* ---------- 4. Antojos ---------- */
@@ -142,31 +185,39 @@ const STOPWORDS = new Set(['se', 'me', 'antoja', 'antojan', 'antojo', 'un', 'una
 // Puntos: 3 por palabra que coincide con el nombre de la receta, 2 si es un
 // ingrediente obligatorio, 1 si es opcional. Se necesita al menos 2.
 // Si dos recetas empatan («tacos»), gana a la que le falta menos hoy.
+//
+// Regresa { id, complete }: `complete` es true cuando TODAS las palabras del
+// antojo cuadraron con la receta. «tacos al pastor» encuentra «tacos de
+// bistec» pero incompleto («pastor» no cuadró): con Gemini conectado, eso
+// es señal de que conviene preguntarle a él.
 export function findByCraving(text, pantry = []) {
   const words = normalize(text).split(' ').filter(w => w && !STOPWORDS.has(w));
-  if (!words.length) return null;
+  if (!words.length) return { id: null, complete: false };
   const have = pantryKeys(pantry);
+  const all = [...RECIPES, ...extraRecipes];
 
   let best = null;
   let bestScore = 0;
   let bestLacks = Infinity;
-  for (const r of RECIPES) {
+  let bestComplete = false;
+  for (const r of all) {
     const nameWords = normalize(r.name).split(' ');
     const required = r.required.map(canonical);
     const optional = r.optional.map(canonical);
     let score = 0;
+    let matched = 0;
     for (const w of words) {
       const key = canonical(w);
-      if (nameWords.some(nw => sameWord(nw, w))) score += 3;
-      else if (required.includes(key)) score += 2;
-      else if (optional.includes(key)) score += 1;
+      if (nameWords.some(nw => sameWord(nw, w))) { score += 3; matched++; }
+      else if (required.includes(key)) { score += 2; matched++; }
+      else if (optional.includes(key)) { score += 1; matched++; }
     }
     const lacks = required.filter(k => !have.has(k)).length;
     if (score > bestScore || (score === bestScore && score > 0 && lacks < bestLacks)) {
-      bestScore = score; best = r.id; bestLacks = lacks;
+      bestScore = score; best = r.id; bestLacks = lacks; bestComplete = matched === words.length;
     }
   }
-  return bestScore >= 2 ? best : null;
+  return bestScore >= 2 ? { id: best, complete: bestComplete } : { id: null, complete: false };
 }
 
 /* ---------- 5. Accidentes de cocina (chat sin LLM) ---------- */

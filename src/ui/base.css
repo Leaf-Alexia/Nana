@@ -420,3 +420,18 @@ textarea.field {
   font-size: 14.5px;
   color: var(--ink-soft);
 }
+
+/* Renglón que acepta «mantener presionado»: sin selección de texto ni menú
+   del sistema, para que el gesto no abra el copiar/pegar del celular. */
+.item-row--press {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: pan-y;
+}
+
+/* Botón en espera (Nana está pensando): se ve apagado y no responde */
+button:disabled {
+  opacity: .55;
+  cursor: default;
+}

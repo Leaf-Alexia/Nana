@@ -1,7 +1,8 @@
 // COCINANDO: la receta como guía palomeable + chat temporal con Nana.
 // El chat vive solo mientras dura la sesión (decisión de la sesión de cocina).
-// Sin clave de Gemini, Nana contesta accidentes de cocina con su tabla de
-// diagnósticos; los botones de problema dan la respuesta de un toque.
+// Los botones de problema contestan de un toque con la tabla local de
+// diagnósticos. El texto libre lo contesta Gemini si hay clave (sabe qué
+// receta haces y qué hay en tu despensa); sin clave, la tabla local.
 // Al terminar pregunta qué se acabó en vez de restar cantidades a ciegas.
 import { el } from '../dom.js';
 import { nanaNote, addRow } from './common.js';
@@ -75,11 +76,14 @@ export function renderCooking(state) {
   ));
 
   for (const m of session.chat) {
-    body.append(el('div', { class: `bubble ${m.who === 'nana' ? 'bubble--nana' : 'bubble--user'}` }, m.text));
+    body.append(el('div', {
+      class: `bubble ${m.who === 'nana' ? 'bubble--nana' : 'bubble--user'}`,
+      style: m.pending ? 'opacity:.6' : ''
+    }, m.text));
   }
 
   body.append(addRow({
-    placeholder: '«se me pasó de sal»…',
+    placeholder: state.brainOn ? 'Pregúntale lo que sea de la receta…' : '«se me pasó de sal»…',
     ariaLabel: 'Mensaje para Nana',
     button: 'Enviar',
     buttonColor: 'var(--nana)',
