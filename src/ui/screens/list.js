@@ -1,10 +1,12 @@
 // LISTA DE COMPRAS: dos códigos de color a la vez, cada uno por su canal.
 //   · Borde izquierdo = CATEGORÍA (qué es) — pedido del usuario 2026-07-21.
 //   · Chip post-it   = ORIGEN (por qué está aquí), siempre con su palabra.
+// Tres formas de apuntar algo (2026-11-29): escribirlo, tocar un básico de
+// la canasta, o que Nana mande el faltante de una receta.
 import { el, svg } from '../dom.js';
 import { ICONS } from '../icons.js';
-import { screenHead } from './common.js';
-import { toggleShopItem, buyDone } from '../../state.js';
+import { screenHead, addRow, basicsPicker, nanaNote } from './common.js';
+import { toggleShopItem, buyDone, addShopText, addShopBasic, deleteShopItem } from '../../state.js';
 import { categoryColor, categoryLabel } from '../../data/categories.js';
 import { ORIGINS, originColor } from '../../data/origins.js';
 
@@ -25,17 +27,15 @@ export function renderList(state) {
 
   // ESCANEAR LISTA (pregunta #8, 2026-11-07): botón de cámara en el encabezado.
   // Sin el atributo `capture`, Android ofrece elegir entre tomar foto o subir
-  // una de la galería — justo el comportamiento pedido por el usuario.
-  // Por ahora solo recibe la foto: leerla requiere el LLM (paso 3/4).
+  // una de la galería. Por ahora solo recibe la foto: leerla requiere Gemini (paso 3b).
   const photoInput = el('input', {
     type: 'file', accept: 'image/*', style: 'display:none',
     onChange: (e) => {
       if (!e.target.files?.length) return;
       body.querySelector('.photo-note')?.remove();
-      body.prepend(el('div', {
-        class: 'postit photo-note',
-        style: 'background:var(--nana);box-shadow:var(--shadow-note);font-family:var(--font-nana)'
-      }, 'Ya tengo tu foto. Leerla y pasarla a la lista llega cuando me conectes un cerebro con vista (clave de Gemini).'));
+      const note = nanaNote('Ya tengo tu foto, pero todavía no sé leerla: eso llega cuando me conectes la clave de Gemini. Por ahora escríbelo aquí abajo.');
+      note.classList.add('photo-note');
+      body.prepend(note);
       e.target.value = '';
     }
   });
@@ -44,16 +44,34 @@ export function renderList(state) {
     onClick: () => photoInput.click()
   }, svg(ICONS.camera)));
 
-  // Leyenda de orígenes (cada color con su palabra)
-  body.append(el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px' },
-    Object.values(ORIGINS).map(o =>
-      el('span', { class: 'chip', style: `background:var(${o.cssVar})` }, o.label)
-    )
-  ));
+  // 1) Escribir lo que falta (una cosa o varias con comas)
+  body.append(addRow({
+    placeholder: 'Apunta algo: «leche, pan»',
+    ariaLabel: 'Apuntar en la lista',
+    button: 'Apuntar',
+    buttonColor: 'var(--origin-manual)',
+    draftKey: 'listDraft',
+    onSubmit: addShopText
+  }));
 
-  const row = (it, done) => el('div', {
+  // 2) Básicos de un toque: solo los que NO tienes ni has apuntado ya
+  const picker = basicsPicker({
+    exclude: [...state.shop.map(i => i.name), ...state.pantry.map(i => i.name)],
+    onPick: addShopBasic
+  });
+  if (picker) {
+    body.append(el('div', { class: 'section-label' }, 'Básicos que no tienes — un toque y se apuntan'));
+    body.append(picker);
+  }
+
+  // Lista vacía: Nana explica de dónde se llena
+  if (!state.shop.length) {
+    body.append(nanaNote('Tu lista está vacía. Escribe arriba, toca un básico, o desde «Cocinar hoy» te apunto lo que le falte a una receta.'));
+  }
+
+  const row = (it, done) => el('label', {
     class: `item-row${done ? ' done' : ''}`,
-    style: `border-left-color:${categoryColor(it.category)}`,
+    style: `border-left-color:${categoryColor(it.category)};cursor:pointer`,
     title: categoryLabel(it.category)
   },
     el('input', {
@@ -61,13 +79,21 @@ export function renderList(state) {
       onChange: () => toggleShopItem(it)
     }),
     el('span', { class: 'item-name' }, it.name),
+    it.qty ? el('span', { style: 'color:var(--ink-soft);font-size:14px' }, it.qty) : null,
     el('span', {
       class: `chip ${done ? '' : 'chip--tilt-l'}`,
       style: `margin-left:auto;background:${originColor(it.origin)};font-size:12px;flex:none`
-    }, ORIGINS[it.origin]?.shortLabel || it.origin)
+    }, ORIGINS[it.origin]?.shortLabel || 'tú'),
+    el('button', {
+      class: 'btn-icon', 'aria-label': `Quitar ${it.name} de la lista`,
+      onClick: (e) => { e.preventDefault(); deleteShopItem(it.id); }
+    }, '✕')
   );
 
-  pending.forEach(it => body.append(row(it, false)));
+  if (pending.length) {
+    body.append(el('div', { class: 'section-label' }, 'Por comprar — palomea en el súper'));
+    pending.forEach(it => body.append(row(it, false)));
+  }
 
   if (cart.length) {
     body.append(el('div', { class: 'group-head', style: 'margin-top:10px' },
@@ -77,8 +103,22 @@ export function renderList(state) {
     cart.forEach(it => body.append(row(it, true)));
   }
 
+  // Leyenda de orígenes (cada color con su palabra), solo si hay algo que explicar
+  if (state.shop.length) {
+    body.append(el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px;margin-top:4px' },
+      Object.values(ORIGINS).map(o =>
+        el('span', { class: 'chip', style: `background:var(${o.cssVar})` }, o.label)
+      )
+    ));
+  }
+
   body.append(el('div', { style: 'flex:1' }));
-  body.append(el('button', { class: 'btn-primary', onClick: buyDone }, 'Ya compré — pásalo a la despensa'));
+
+  // El botón de cierre solo aparece cuando ya hay algo en el carrito
+  if (cart.length) {
+    body.append(el('button', { class: 'btn-primary', onClick: buyDone },
+      cart.length === 1 ? 'Ya compré — pasa 1 cosa a la despensa' : `Ya compré — pasa ${cart.length} cosas a la despensa`));
+  }
 
   screen.append(body);
   return screen;

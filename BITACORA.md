@@ -290,3 +290,32 @@ Registro cronológico del qué y el porqué. El estado actual vive en la entrada
 - Bug corregido en `guessCategory`: «salchichas» caía en especias porque contiene «sal». Ahora se prueban las palabras de la más larga a la más corta, y se agregaron las de la canasta básica.
 
 **Validación:** build limpio; en Chrome de escritorio (build de producción): registrar «4 salchichas, pan y un kilo de frijol» → recargar la página → siguen ahí → editar → borrar; la base quedó con los registros esperados. **Compuerta abierta:** registrar la compra real de la semana en el celular.
+
+---
+
+## 2026-11-29 — La app deja de ser demo: cerebro local, lista a mano y flujos conectados
+
+**Qué pasó:** el usuario reportó que la lista de compras solo se llenaba desde el botón de una receta, que debería ofrecer al menos la canasta básica (arroz, frijol, tortilla, chile, jitomate, cebolla…) y que la app se sentía «por separado» y torpe. Pidió probar y completar lo que faltaba. El diagnóstico: las pantallas existían pero casi todo detrás era de demostración (recetas fijas, chat enlatado, botones de Ajustes sin función). Se construyó el paso 3a, la parte local del paso 4 y el respaldo del paso 5.
+
+**Cambios:**
+- **Cerebro local** (`src/brain.js`, sin LLM): entiende la compra («un kilo de arroz», «media docena de huevos»), cruza la despensa real con `recipes.js` (34 recetas; se sumaron 6 de diario: sándwich de queso, enfrijoladas, tacos de frijoles y de pollo, arroz con huevo, salsa roja), busca la receta de un antojo y contesta accidentes de cocina con los 20 diagnósticos de *Salt Fat Acid Heat* (se cargan bajo demanda). `src/text.js` compara nombres sin acentos y por palabras completas.
+- **Lista de compras:** campo para apuntar a mano (una cosa o varias con comas, con cantidad opcional), botones de un toque con los básicos de la canasta (`src/data/basics.js`: primero los 6 que pidió el usuario, luego PACIC) que solo ofrecen lo que no tienes ni has apuntado, ✕ para quitar, y todo el renglón palomea.
+- **Añadir a la despensa** en una sola pantalla: texto o dictado + los mismos básicos de un toque + lista «por guardar» con cantidad corregible.
+- **Despensa:** cada cosa tiene tres salidas — guardar, «se acabó — apúntalo en la lista» y «ya no tengo esto». Botón «¿Qué cocino con esto?».
+- **Cocinar hoy:** sugerencias reales ordenadas (completas primero; incompletas solo si ya tienes un ingrediente principal y faltan ≤2), faltantes a la lista de un toque, antojo con respuesta honesta si Nana no se sabe la receta, y «otras ideas» que pagina la tabla.
+- **Cocinando:** pasos palomeables, botones de problema («Quedó salado»…), sesión que sobrevive a cerrar la app (`localStorage`), y salida «mejor no lo cocino».
+- **Ajustes:** exportar/importar respaldo JSON funcionando (importar pide confirmación porque reemplaza). Se quitaron el selector de proveedor y el campo de API key: no hacían nada.
+- **Navegación:** pestaña propia «Cocinar»; el aviso de Nana (toast) ahora sale en cualquier pantalla; al redibujar se conserva el scroll (antes palomear algo brincaba la lista hasta arriba).
+
+**Decisiones y porqués:**
+- **«Ya terminé» pregunta qué se acabó en vez de descontar solo.** Las cantidades son texto libre («poquito», «1 kg»); restar a ciegas dejaría la despensa peor. Lo marcado sale de la despensa y se apunta en la lista. Es la lectura práctica de la decisión #10 (corrección barata). Queda a ratificar por el usuario (inbox #9).
+- **Sin cantidad escrita, la despensa dice «hay»** en lugar de inventar un «1».
+- **Frijol crudo y frijoles cocidos cuentan como lo mismo** al cruzar recetas: distinguirlos pediría al usuario un dato que no va a capturar. Costo: Nana puede sugerir enfrijoladas con frijol aún sin cocer.
+- **El respaldo se adelantó del paso 5:** en cuanto hay datos reales en el celular, es la única red.
+- **El chat sin Gemini solo arregla accidentes** y lo dice; no finge entender «pide 3 jitomates y tengo 2». Eso llega con el paso 3b.
+
+**Bugs corregidos de paso:** «Ya compré» pisaba la cantidad guardada con «1»; `guessCategory` confundía por subcadena («ensalada» → sal); `demo_data.js` eliminado.
+
+**Validación:** `npm run build` limpio. Probado en Chrome de escritorio (servidor de desarrollo, base nueva): lista a mano y con básicos → palomear → «ya compré» → despensa; captura de compra con cantidades; 11 recetas sugeridas con la despensa de prueba; antojo con faltante → lista; antojo desconocido → lista; sesión de cocina con chat, recarga de página y cierre con «se acabó»; exportar e importar (archivo inválido rechazado, texto con HTML mostrado como texto); sin desbordes horizontales ni errores de consola. **No probado en el celular** — compuertas abiertas de los pasos 2, 3a y 4: registrar la compra real, ver si las sugerencias son razonables y si el flujo se siente cómodo con el pulgar. Los tiempos de receta siguen «a validar».
+
+**Pendiente:** paso 3b (adaptador Gemini: texto libre, chat real, leer la foto de la lista) y la semana de uso real.

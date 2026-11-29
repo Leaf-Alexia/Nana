@@ -317,3 +317,106 @@ textarea.field {
   background: var(--card);
   align-self: flex-end;
 }
+
+/* ---- Fila de «escribir + botón» (lista, antojo, chat) ---- */
+.add-row {
+  display: flex;
+  gap: 8px;
+}
+.add-row .field { flex: 1; min-width: 0; }
+.add-row .btn-secondary { flex: none; padding: 0 16px; font-size: 15px; }
+
+/* ---- Botones de un toque (básicos de la canasta, problemas de cocina) ---- */
+/* Son botones, no chips decorativos: por eso miden 44px de alto y llevan
+   el «+» o el texto de la acción. El punto de color dice la categoría. */
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pick {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  background: var(--card);
+  border: var(--stroke-thin);
+  border-radius: 22px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.pick:active { background: var(--paper); }
+.pick .dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, .25);
+  flex: none;
+}
+.pick--more {
+  border-style: dashed;
+  color: var(--ink-soft);
+  font-family: var(--font-nana);
+}
+
+/* Título pequeño de sección dentro de una pantalla */
+.section-label {
+  font-family: var(--font-nana);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  margin-top: 4px;
+}
+
+/* Botón cuadrado pequeño dentro de un renglón (✕ quitar) */
+.btn-icon {
+  width: 44px;
+  height: 44px;
+  border: var(--stroke-thin);
+  border-radius: 9px;
+  background: var(--paper);
+  font-size: 15px;
+  flex: none;
+  cursor: pointer;
+}
+
+/* Campo corto de cantidad dentro de un renglón */
+.field--qty {
+  width: 96px;
+  min-height: 42px;
+  flex: none;
+  font-size: 15px;
+  padding: 0 10px;
+  text-align: center;
+}
+
+/* ---- Aviso de Nana que flota sobre la barra de abajo ---- */
+.toast {
+  flex: none;
+  margin: 0 14px 10px;
+  padding: 11px 14px;
+  background: var(--nana);
+  border: var(--stroke-thin);
+  border-radius: 10px;
+  box-shadow: var(--shadow-note);
+  font-family: var(--font-nana);
+  font-size: 14.5px;
+}
+
+/* ---- Paso de receta palomeable (pantalla de cocinando) ---- */
+.step-row {
+  min-height: 0;
+  padding: 11px 14px;
+  font-size: 15.5px;
+  border-left-color: var(--nana);
+  cursor: pointer;
+  align-items: flex-start;
+}
+.step-row input[type="checkbox"] { margin: 0; }
+
+/* Texto de apoyo dentro de una nota vacía */
+.empty-hint {
+  font-size: 14.5px;
+  color: var(--ink-soft);
+}

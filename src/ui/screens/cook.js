@@ -1,9 +1,14 @@
-// COCINAR HOY: el antojo se dice aquí mismo y las sugerencias salen como
-// notas con cinta (rosa si es antojo o falta algo; verde si no falta nada).
+// COCINAR HOY: Nana cruza tu despensa con su tabla de recetas (cerebro
+// local, sin internet). El antojo se dice aquí mismo.
+//   · Cinta verde = sale completa con lo que hay.
+//   · Cinta rosa  = es un antojo o le falta algo (un toque lo manda a la lista).
 // Los ingredientes de «Usas:» llevan su color de categoría (pedido 2026-07-21).
 import { el } from '../dom.js';
-import { screenHead } from './common.js';
-import { submitAntojo, toggleRecipe, sendMissing, startCooking, askMoreIdeas } from '../../state.js';
+import { screenHead, addRow, nanaNote } from './common.js';
+import {
+  go, getCookView, isInShop, submitCraving, sendCravingToList, dismissCraving,
+  toggleRecipe, sendMissing, startCooking, askMoreIdeas, setState
+} from '../../state.js';
 import { guessCategory, categoryColor } from '../../data/categories.js';
 
 export function renderCook(state) {
@@ -11,29 +16,57 @@ export function renderCook(state) {
   screen.append(screenHead('Cocinar hoy'));
   const body = el('div', { class: 'screen-body' });
 
+  const { recipes, hasMore } = getCookView(state);
+
+  // Despensa vacía: sin ingredientes no hay nada que cruzar
+  if (!state.pantry.length) {
+    body.append(nanaNote('Todavía no sé qué hay en tu cocina. Apunta lo que tienes y te digo qué puedes hacer hoy.'));
+    body.append(el('button', { class: 'btn-primary', onClick: () => go('capture') }, 'Añadir a la despensa'));
+  }
+
   // Caja del antojo
-  const antojoInput = el('input', {
-    type: 'text', class: 'field',
-    style: 'flex:1;font-family:var(--font-nana)',
+  body.append(addRow({
     placeholder: '«Se me antoja…»',
-    onKeydown: e => { if (e.key === 'Enter') { submitAntojo(e.target.value); e.target.value = ''; } }
-  });
-  body.append(el('div', { style: 'display:flex;gap:8px' },
-    antojoInput,
-    el('button', {
-      class: 'btn-secondary',
-      style: 'min-height:52px;padding:0 16px;background:var(--origin-antojo);font-size:15px;flex:none',
-      onClick: () => { submitAntojo(antojoInput.value); antojoInput.value = ''; }
-    }, 'Díselo')
-  ));
+    ariaLabel: 'Se me antoja',
+    button: 'Díselo',
+    buttonColor: 'var(--origin-antojo)',
+    onSubmit: submitCraving
+  }));
+
+  // Antojo que Nana no se sabe: respuesta honesta + salida útil
+  if (state.cravingMiss) {
+    body.append(nanaNote(`«${state.cravingMiss}» todavía no me lo sé preparar. Si quieres lo apunto en tu lista para que no se te olvide.`));
+    body.append(el('div', { style: 'display:flex;gap:8px' },
+      el('button', { class: 'btn-secondary', style: 'flex:1;background:var(--origin-antojo)', onClick: sendCravingToList }, 'Apúntalo en la lista'),
+      el('button', { class: 'btn-secondary', style: 'flex:1;background:var(--paper)', onClick: () => setState({ cravingMiss: '' }) }, 'No, gracias')
+    ));
+  }
+
+  if (state.pantry.length && !recipes.length) {
+    body.append(nanaNote('Con lo que hay no me sale ninguna receta completa. Dime un antojo o apunta más cosas en tu despensa.'));
+  }
 
   // Tarjetas de sugerencia
-  for (const r of state.recipes) {
-    const tapeColor = (r.antojo || (r.missing && !r.sent)) ? 'var(--origin-antojo)' : 'var(--nana)';
+  for (const r of recipes) {
+    const pendingMissing = r.missing.filter(m => !isInShop(m, state));
+    const tapeColor = (r.antojo || r.missing.length) ? 'var(--origin-antojo)' : 'var(--nana)';
+
     const card = el('div', { class: 'note note--round', style: 'display:flex;flex-direction:column;gap:8px' },
       el('span', { class: 'tape tape--small', style: `background:${tapeColor};transform:rotate(-3deg)` }),
-      el('div', { style: 'font-family:var(--font-nana);font-size:20px;font-weight:700;margin-top:2px' }, r.title)
+      el('div', { style: 'display:flex;align-items:baseline;gap:8px;margin-top:2px' },
+        el('div', { style: 'font-family:var(--font-nana);font-size:20px;font-weight:700' }, r.title),
+        el('span', { style: 'margin-left:auto;font-size:13px;color:var(--ink-soft);flex:none' }, `~${r.minutes} min`)
+      )
     );
+    if (r.antojo) {
+      card.append(el('div', { style: 'display:flex;align-items:center;gap:8px' },
+        el('span', { class: 'chip', style: 'background:var(--origin-antojo)' }, 'tu antojo'),
+        el('button', {
+          style: 'margin-left:auto;background:none;border:none;font-size:13px;color:var(--ink-soft);text-decoration:underline;cursor:pointer;min-height:32px',
+          onClick: () => dismissCraving(r.id)
+        }, 'quitar')
+      ));
+    }
 
     // «Usas:» con cada ingrediente en chip de su categoría
     if (r.uses.length) {
@@ -43,36 +76,35 @@ export function renderCook(state) {
           style: `background:${categoryColor(guessCategory(name))};border:1px solid rgba(0,0,0,.15);border-radius:5px;padding:2px 8px;font-size:13px;color:var(--ink)`
         }, name))
       ));
-    } else {
-      card.append(el('div', { style: 'font-size:14.5px;color:var(--ink-soft)' }, 'Usas: lo que ya tienes en tu despensa'));
+    }
+    if (r.side.length) {
+      card.append(el('div', { style: 'font-size:13.5px;color:var(--ink-soft)' }, `Va bien con: ${r.side.join(' o ')}`));
     }
 
     // Estado de faltantes
-    if (r.missing && !r.sent) {
+    const badge = 'font-size:14px;align-self:flex-start;padding:5px 12px;border-radius:6px;text-align:left';
+    if (!r.missing.length) {
+      card.append(el('div', { style: `${badge};background:var(--nana);border:1px solid rgba(0,0,0,.2)` }, '✓ No te falta nada'));
+    } else if (pendingMissing.length) {
       card.append(el('button', {
-        style: 'font-size:14px;background:var(--origin-antojo);align-self:flex-start;padding:5px 12px;border-radius:6px;border:1.5px solid rgba(0,0,0,.25);cursor:pointer;text-align:left',
+        style: `${badge};background:var(--origin-antojo);border:1.5px solid rgba(0,0,0,.25);cursor:pointer;min-height:44px`,
         onClick: () => sendMissing(r.id)
-      }, `Te faltan: ${r.missing} — toca y va a la lista`));
-    } else if (r.missing && r.sent) {
-      card.append(el('div', {
-        style: 'font-size:14px;background:var(--origin-manual);align-self:flex-start;padding:5px 12px;border-radius:6px;border:1px solid rgba(0,0,0,.2)'
-      }, `✓ ${r.missing} ya está en tu lista`));
+      }, `Te falta: ${r.missing.join(' y ')} — toca y va a la lista`));
     } else {
-      card.append(el('div', {
-        style: 'font-size:14px;background:var(--nana);align-self:flex-start;padding:5px 12px;border-radius:6px;border:1px solid rgba(0,0,0,.2)'
-      }, '✓ No te falta nada'));
+      card.append(el('div', { style: `${badge};background:var(--origin-manual);border:1px solid rgba(0,0,0,.2)` },
+        r.missing.length === 1 ? `✓ ${r.missing[0]} ya está en tu lista` : `✓ ${r.missing.join(' y ')} ya están en tu lista`));
     }
 
     // Pasos (abiertos o botón «Ver pasos»)
-    if (r.open) {
-      const steps = el('div', { style: 'display:flex;flex-direction:column;gap:7px;margin-top:2px' },
+    if (state.openRecipe === r.id) {
+      card.append(el('div', { style: 'display:flex;flex-direction:column;gap:7px;margin-top:2px' },
         r.steps.map(s => el('div', {
           style: 'background:var(--paper);border:1.5px solid var(--ink-soft);border-radius:8px;padding:9px 12px;font-size:14.5px'
         }, s)),
         el('button', { class: 'btn-primary', style: 'min-height:54px;font-size:17px;margin-top:4px', onClick: () => startCooking(r.id) },
-          'Voy a cocinar esto')
-      );
-      card.append(steps);
+          r.missing.length ? 'Voy a cocinarlo de todos modos' : 'Voy a cocinar esto'),
+        el('button', { class: 'btn-secondary', style: 'min-height:44px;background:var(--paper)', onClick: () => toggleRecipe(r.id) }, 'Cerrar pasos')
+      ));
     } else {
       card.append(el('button', {
         class: 'btn-secondary', style: 'min-height:48px;background:var(--paper)',
@@ -84,15 +116,11 @@ export function renderCook(state) {
   }
 
   // Respuesta de Nana al pedir más ideas (post-it verde = su voz)
-  if (state.moreIdeasNote) {
-    body.append(el('div', {
-      class: 'postit',
-      style: 'background:var(--nana);align-self:stretch;box-shadow:var(--shadow-note);font-family:var(--font-nana);font-size:14.5px'
-    }, state.moreIdeasNote));
-  }
+  if (state.ideasNote) body.append(nanaNote(state.ideasNote));
 
-  body.append(el('button', { class: 'btn-primary', onClick: askMoreIdeas },
-    'Recomiéndame otras cosas, Nana'));
+  if (state.pantry.length && (hasMore || !state.ideasNote)) {
+    body.append(el('button', { class: 'btn-secondary', onClick: askMoreIdeas }, 'Recomiéndame otras cosas, Nana'));
+  }
 
   screen.append(body);
   return screen;

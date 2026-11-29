@@ -75,6 +75,8 @@ nana/
 | 4 | Lista de compras + flujo de antojos | "Se me antoja un sándwich de queso" → faltantes correctos en la lista |
 | 5 | Export/import JSON + pulido + una semana de uso real | DoD del MVP completo (CLAUDE.md) |
 
+**Estado al 2026-11-29:** 0–1 ✅ · 2, 3a y la parte local del 4 construidos y probados en escritorio (falta la compuerta en el celular) · el export/import del paso 5 se adelantó y ya funciona · 3b sin empezar. El cerebro local vive en `src/brain.js` (no en `src/llm/`, que queda reservado para el adaptador de Gemini).
+
 Estimado realista del MVP: **18–25 h efectivas** (≈ 3–4 fines de semana a ritmo hobby).
 
 ## Deuda y riesgos vigilados

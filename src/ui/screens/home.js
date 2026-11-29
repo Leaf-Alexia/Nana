@@ -1,8 +1,10 @@
 // Pantalla de INICIO: el refri con sus dos notas y los dos botones de intención.
 // Estructura aprobada en wireframes (ARTE.md: «El inicio muestra el refri»).
+// Los subtítulos dicen el estado real («hoy te salen 3 recetas») para que el
+// inicio conecte las piezas en vez de ser solo un menú.
 import { el, svg } from '../dom.js';
 import { ICONS } from '../icons.js';
-import { go, setState } from '../../state.js';
+import { go, setState, getCookView } from '../../state.js';
 import { categoryColor } from '../../data/categories.js';
 import { originColor } from '../../data/origins.js';
 
@@ -19,14 +21,6 @@ export function renderHome(state) {
 
   const body = el('div', { class: 'screen-body' });
 
-  // Aviso verde de Nana (toast), si hay
-  if (state.toast) {
-    body.append(el('div', {
-      class: 'postit',
-      style: 'background:var(--nana);align-self:stretch;box-shadow:var(--shadow-note);font-size:14.5px'
-    }, state.toast));
-  }
-
   // Nota «Cocinando ahora» para volver a la sesión activa
   if (state.session) {
     body.append(el('button', {
@@ -35,35 +29,46 @@ export function renderHome(state) {
       onClick: () => setState({ screen: 'cooking' })
     },
       el('span', { style: 'font-family:var(--font-nana);font-weight:700' }, 'Cocinando ahora: '),
-      `${shortTitle(state.session.title)} — toca para volver`
+      `${state.session.title.toLowerCase()} — toca para volver`
     ));
   }
 
-  // Botones de intención
-  body.append(intentButton(ICONS.pot, 'var(--nana)', 'Cocinar hoy',
-    'Nana sugiere con lo que hay — el antojo también va aquí', () => go('cook')));
+  // Botones de intención, con subtítulo según lo que hay
+  const { readyCount } = getCookView(state);
+  let cookSub = 'Primero cuéntame qué hay en tu cocina';
+  if (state.pantry.length) {
+    cookSub = readyCount === 0 ? 'Dime un antojo y vemos qué falta'
+      : readyCount === 1 ? 'Con lo que hay te sale 1 receta'
+      : `Con lo que hay te salen ${readyCount} recetas`;
+  }
+  body.append(intentButton(ICONS.pot, 'var(--nana)', 'Cocinar hoy', cookSub, () => go('cook')));
   body.append(intentButton(ICONS.plus, 'var(--postit-yellow)', 'Añadir a la despensa',
-    'Escribe o dicta lo que compraste', () => go('capture')));
+    'Escribe, dicta o toca lo que compraste', () => go('capture')));
 
   // Nota del refri: En tu despensa (cinta amarilla)
-  const pantryNote = el('button', { class: 'note', style: 'text-align:left;cursor:pointer;width:100%', onClick: () => go('pantry') },
+  body.append(el('button', { class: 'note', style: 'text-align:left;cursor:pointer;width:100%', onClick: () => go('pantry') },
     el('span', { class: 'tape', style: 'background:var(--postit-yellow);transform:rotate(-2deg)' }),
     el('span', { style: 'display:flex;align-items:baseline;gap:8px;margin:2px 0 9px' },
       el('span', { style: 'font-family:var(--font-nana);font-size:19px;font-weight:700' }, 'En tu despensa'),
-      el('span', { style: 'margin-left:auto;font-size:13px;color:var(--ink-soft)' }, `${state.pantry.length} cosas →`)
+      el('span', { style: 'margin-left:auto;font-size:13px;color:var(--ink-soft)' },
+        state.pantry.length === 1 ? '1 cosa →' : `${state.pantry.length} cosas →`)
     ),
-    el('span', { style: 'display:flex;flex-direction:column;gap:7px;font-size:15.5px' },
-      state.pantry.slice(0, 5).map(it =>
-        el('span', { style: 'display:flex;align-items:center;gap:8px' },
-          // Punto de color de categoría: dice qué es de un vistazo
-          el('span', { style: `width:11px;height:11px;border-radius:3px;background:${categoryColor(it.category)};border:1px solid rgba(0,0,0,.25);flex:none` }),
-          it.name,
-          el('span', { style: 'margin-left:auto;color:var(--ink-soft);font-size:14px' }, it.qty)
+    state.pantry.length
+      ? el('span', { style: 'display:flex;flex-direction:column;gap:7px;font-size:15.5px' },
+          state.pantry.slice(0, 5).map(it =>
+            el('span', { style: 'display:flex;align-items:center;gap:8px' },
+              // Punto de color de categoría: dice qué es de un vistazo
+              el('span', { style: `width:11px;height:11px;border-radius:3px;background:${categoryColor(it.category)};border:1px solid rgba(0,0,0,.25);flex:none` }),
+              it.name,
+              el('span', { style: 'margin-left:auto;color:var(--ink-soft);font-size:14px' }, it.qty)
+            )
+          ),
+          state.pantry.length > 5
+            ? el('span', { class: 'empty-hint' }, `…y ${state.pantry.length - 5} más`)
+            : null
         )
-      )
-    )
-  );
-  body.append(pantryNote);
+      : el('span', { class: 'empty-hint' }, 'Vacía por ahora. Toca para ver tu despensa.')
+  ));
 
   // Nota del refri: Por comprar (cinta azul)
   const pending = state.shop.filter(i => !i.checked);
@@ -73,11 +78,14 @@ export function renderHome(state) {
       el('span', { style: 'font-family:var(--font-nana);font-size:19px;font-weight:700' }, 'Por comprar'),
       el('span', { style: 'margin-left:auto;font-size:13px;color:var(--ink-soft)' }, `${pending.length} →`)
     ),
-    el('span', { style: 'display:flex;flex-wrap:wrap;gap:7px;font-size:14px' },
-      pending.slice(0, 4).map(it =>
-        el('span', { style: `background:${originColor(it.origin)};border:1px solid rgba(0,0,0,.2);padding:4px 10px` }, it.name)
-      )
-    )
+    pending.length
+      ? el('span', { style: 'display:flex;flex-wrap:wrap;gap:7px;font-size:14px' },
+          pending.slice(0, 6).map(it =>
+            el('span', { style: `background:${originColor(it.origin)};border:1px solid rgba(0,0,0,.2);padding:4px 10px` }, it.name)
+          ),
+          pending.length > 6 ? el('span', { class: 'empty-hint', style: 'align-self:center' }, `+${pending.length - 6}`) : null
+        )
+      : el('span', { class: 'empty-hint' }, 'Nada apuntado. Toca para armar tu lista.')
   ));
 
   screen.append(body);
@@ -92,9 +100,4 @@ function intentButton(icon, iconBg, title, sub, onClick) {
       el('span', { class: 'intent-sub' }, sub)
     )
   );
-}
-
-// «Tacos de pollo con salsa…» → «tacos de pollo» para la nota corta
-function shortTitle(title) {
-  return title.toLowerCase().split(' con ')[0];
 }

@@ -181,6 +181,42 @@ export const RECIPES = [
     steps: ['Unta el pan', 'Arma con jamón, queso y verduras', 'Opcional: tuéstalo en sartén']
   },
   {
+    id: 'cheese_sandwich', name: 'Sándwich de queso', minutes: 8, side: [],
+    required: ['pan', 'queso'],
+    optional: ['jamon', 'jitomate', 'aguacate', 'mayonesa'],
+    steps: ['Unta el pan por fuera con un poco de mantequilla o aceite', 'Pon el queso en medio', 'Dora en sartén a fuego bajo, 2–3 min por lado, hasta que derrita']
+  },
+  {
+    id: 'enfrijoladas', name: 'Enfrijoladas', minutes: 20, side: [],
+    required: ['tortilla', 'frijoles'],
+    optional: ['queso', 'crema', 'cebolla', 'pollo', 'chile'],
+    steps: ['Licúa los frijoles cocidos con su caldo hasta que queden como salsa', 'Calienta la salsa y sazona', 'Pasa las tortillas por la salsa y dóblalas', 'Sirve con queso, crema y cebolla']
+  },
+  {
+    id: 'bean_tacos', name: 'Tacos de frijoles', minutes: 10, side: [],
+    required: ['tortilla', 'frijoles'],
+    optional: ['queso', 'salsa', 'aguacate', 'chile'],
+    steps: ['Calienta los frijoles', 'Calienta las tortillas en el comal', 'Arma los tacos con queso y salsa si hay']
+  },
+  {
+    id: 'chicken_tacos', name: 'Tacos de pollo', minutes: 40, side: [],
+    required: ['pollo', 'tortilla'],
+    optional: ['cebolla', 'cilantro', 'limon', 'salsa', 'aguacate'],
+    steps: ['Cuece el pollo con cebolla, ajo y sal', 'Deshébralo', 'Calienta las tortillas', 'Sirve con cebolla, cilantro, limón y salsa']
+  },
+  {
+    id: 'rice_and_eggs', name: 'Arroz con huevo', minutes: 25, side: ['tortilla'],
+    required: ['arroz', 'huevo'],
+    optional: ['jitomate', 'cebolla', 'platano', 'frijoles'],
+    steps: ['Fríe el arroz y cuécelo con el doble de agua y sal, tapado 20 min', 'Fríe los huevos estrellados', 'Sirve el huevo sobre el arroz']
+  },
+  {
+    id: 'red_salsa', name: 'Salsa roja', minutes: 15, side: [],
+    required: ['jitomate', 'chile'],
+    optional: ['cebolla', 'ajo', 'cilantro'],
+    steps: ['Asa o hierve jitomate y chile hasta que se ablanden', 'Licúa con cebolla, ajo y sal', 'Prueba y ajusta la sal']
+  },
+  {
     id: 'pico_de_gallo', name: 'Pico de gallo', minutes: 10, side: [],
     required: ['jitomate', 'cebolla'],
     optional: ['chile jalapeno', 'cilantro', 'limon'],

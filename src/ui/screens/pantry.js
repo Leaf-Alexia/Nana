@@ -1,9 +1,11 @@
 // DESPENSA: lo que hay, agrupado por categoría.
 // El color de categoría aparece en la cinta del grupo Y en el borde de cada
 // renglón — el color dice QUÉ es cada cosa (pedido del usuario, 2026-07-21).
+// Tocar un renglón lo abre con tres salidas: guardar el cambio, «se acabó»
+// (pasa a la lista de compras) o «ya no tengo esto» (solo se borra).
 import { el } from '../dom.js';
-import { screenHead } from './common.js';
-import { go, startEdit, updatePantryItem, deletePantryItem } from '../../state.js';
+import { screenHead, nanaNote } from './common.js';
+import { go, startEdit, setState, updatePantryItem, deletePantryItem, ranOut } from '../../state.js';
 import { CATEGORIES, categoryColor } from '../../data/categories.js';
 
 export function renderPantry(state) {
@@ -13,29 +15,27 @@ export function renderPantry(state) {
   head.append(el('span', {
     class: 'chip chip--tilt-l',
     style: 'margin-left:auto;background:var(--postit-yellow)'
-  }, `${state.pantry.length} cosas`));
+  }, state.pantry.length === 1 ? '1 cosa' : `${state.pantry.length} cosas`));
   screen.append(head);
 
   const body = el('div', { class: 'screen-body', style: 'gap:10px' });
 
-  // Leyenda de categorías: cada color con su palabra (nunca color solo)
-  body.append(el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;font-size:12px' },
-    CATEGORIES.filter(c => state.pantry.some(it => it.category === c.key)).map(c =>
-      el('span', { class: 'chip', style: `background:${categoryColor(c.key)}` }, c.label)
-    )
-  ));
+  // El botón de agregar va arriba: es lo que más se hace en esta pantalla
+  body.append(el('button', { class: 'btn-ghost', onClick: () => go('capture') }, '＋ Añadir lo que compré'));
 
   // Despensa vacía (primer uso): Nana invita a registrar la compra.
   if (!state.pantry.length) {
-    body.append(el('div', {
-      class: 'postit',
-      style: 'background:var(--nana);box-shadow:var(--shadow-note);font-family:var(--font-nana)'
-    }, 'Tu despensa está vacía. Cuéntame qué compraste y yo lo acomodo.'));
+    body.append(nanaNote('Tu despensa está vacía. Cuéntame qué compraste y yo lo acomodo; con eso ya te digo qué cocinar.'));
+  } else {
+    body.append(el('div', { class: 'empty-hint' }, 'Toca algo para corregirlo o avisar que se acabó.'));
   }
 
-  // Grupos en el orden del catálogo
+  // Grupos en el orden del catálogo. Lo que traiga una categoría desconocida
+  // (por ejemplo de un respaldo viejo) se muestra con los básicos.
+  const known = CATEGORIES.map(c => c.key);
   for (const cat of CATEGORIES) {
-    const items = state.pantry.filter(it => it.category === cat.key);
+    const items = state.pantry.filter(it =>
+      it.category === cat.key || (cat.key === 'staples' && !known.includes(it.category)));
     if (!items.length) continue;
 
     body.append(el('div', { class: 'group-head' },
@@ -46,18 +46,23 @@ export function renderPantry(state) {
     for (const it of items) {
       const border = `min-height:54px;border-left-color:${categoryColor(cat.key)}`;
 
-      // Modo edición: dos campos + guardar / «ya no tengo esto»
+      // Modo edición: nombre + cantidad y las tres salidas
       if (state.editingId === it.id) {
-        const nameIn = el('input', { class: 'field', value: it.name, 'aria-label': 'Nombre', style: 'min-height:44px;flex:2' });
-        const qtyIn = el('input', { class: 'field', value: it.qty, 'aria-label': 'Cantidad', style: 'min-height:44px;flex:1' });
+        const nameIn = el('input', { class: 'field', value: it.name, 'aria-label': 'Nombre', style: 'min-height:44px;flex:2;min-width:0' });
+        const qtyIn = el('input', { class: 'field', value: it.qty, 'aria-label': 'Cantidad', placeholder: 'cuánto', style: 'min-height:44px;flex:1;min-width:0' });
+        const save = () => updatePantryItem(it.id, { name: nameIn.value, qty: qtyIn.value });
+        nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
+        qtyIn.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
         body.append(el('div', { class: 'item-row', style: `${border};flex-wrap:wrap;gap:8px` },
           nameIn, qtyIn,
           el('div', { style: 'display:flex;gap:8px;width:100%' },
-            el('button', { class: 'btn-secondary', style: 'flex:1',
-              onClick: () => updatePantryItem(it.id, { name: nameIn.value, qty: qtyIn.value }) }, 'Guardar'),
-            el('button', { class: 'btn-ghost', style: 'flex:1',
-              onClick: () => deletePantryItem(it.id) }, 'Ya no tengo esto')
-          )
+            el('button', { class: 'btn-secondary', style: 'flex:1', onClick: save }, 'Guardar'),
+            el('button', { class: 'btn-secondary', style: 'flex:1;background:var(--paper)', onClick: () => setState({ editingId: null }) }, 'Cancelar')
+          ),
+          el('button', { class: 'btn-secondary', style: 'width:100%;background:var(--origin-manual)',
+            onClick: () => ranOut(it.id) }, 'Se acabó — apúntalo en la lista'),
+          el('button', { class: 'btn-ghost', style: 'width:100%;min-height:48px',
+            onClick: () => deletePantryItem(it.id) }, 'Ya no tengo esto (solo quitar)')
         ));
         continue;
       }
@@ -73,8 +78,11 @@ export function renderPantry(state) {
     }
   }
 
-  body.append(el('button', { class: 'btn-ghost', style: 'margin-top:8px', onClick: () => go('capture') },
-    '＋ Agregar algo'));
+  // Puente a la siguiente acción natural: ya hay comida, ¿qué se cocina?
+  if (state.pantry.length) {
+    body.append(el('div', { style: 'flex:1' }));
+    body.append(el('button', { class: 'btn-primary', onClick: () => go('cook') }, '¿Qué cocino con esto?'));
+  }
 
   screen.append(body);
   return screen;
