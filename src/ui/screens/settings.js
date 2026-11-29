@@ -8,8 +8,9 @@ import { el } from '../dom.js';
 import { screenHead, nanaNote } from './common.js';
 import {
   exportBackup, previewImport, confirmImport, cancelImport,
-  connectBrain, testBrain, disconnectBrain
+  connectBrain, testBrain, disconnectBrain, lookForUpdate
 } from '../../state.js';
+import { BUILD_STAMP } from '../../update.js';
 
 // Dónde se saca la clave gratuita (verificado 2026-11-29).
 const KEY_URL = 'https://aistudio.google.com/apikey';
@@ -90,6 +91,12 @@ export function renderSettings(state) {
     body.append(el('button', { class: 'btn-secondary', style: 'background:var(--paper)', onClick: () => fileInput.click() },
       'Recuperar un respaldo'));
   }
+
+  /* ---- Versión ---- */
+  // Sirve para saber si el celular ya tiene lo último que se publicó.
+  body.append(sectionTitle('Versión de la app'));
+  body.append(el('div', { class: 'empty-hint' }, `Versión del ${BUILD_STAMP} — se actualiza sola al abrirla con internet.`));
+  body.append(el('button', { class: 'btn-secondary', style: 'background:var(--paper)', onClick: lookForUpdate }, 'Buscar versión nueva'));
 
   screen.append(body);
   return screen;

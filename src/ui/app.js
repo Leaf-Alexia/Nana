@@ -2,7 +2,7 @@
 // navegación inferior.
 import { el, svg } from './dom.js';
 import { ICONS } from './icons.js';
-import { getState, subscribe, go } from '../state.js';
+import { getState, subscribe, go, applyUpdate } from '../state.js';
 import { renderHome } from './screens/home.js';
 import { renderCapture } from './screens/capture.js';
 import { renderPantry } from './screens/pantry.js';
@@ -52,6 +52,15 @@ export function mountApp(root) {
     const screen = renderScreen(state);
     root.append(screen);
 
+    // Versión nueva lista (solo aparece si estabas a media captura; si no,
+    // la app ya se habría recargado sola)
+    if (state.updateReady) {
+      root.append(el('div', { class: 'toast', style: 'display:flex;align-items:center;gap:10px;background:var(--postit-yellow)' },
+        el('span', { style: 'flex:1' }, 'Hay una versión nueva de Nana.'),
+        el('button', { class: 'btn-secondary', style: 'min-height:44px;padding:0 14px', onClick: applyUpdate }, 'Actualizar')
+      ));
+    }
+
     // Aviso de Nana: flota sobre la barra y se quita solo
     if (state.toast) {
       root.append(el('div', { class: 'toast', role: 'status' }, state.toast));
@@ -62,7 +71,7 @@ export function mountApp(root) {
         toastTimer = setTimeout(() => {
           toastShown = '';
           getState().toast = '';
-          root.querySelector('.toast')?.remove();
+          root.querySelector('.toast[role="status"]')?.remove();
         }, TOAST_MS);
       }
     } else {

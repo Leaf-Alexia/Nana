@@ -15,6 +15,7 @@ import {
   registerRecipe, knownTitles
 } from './brain.js';
 import * as llm from './llm/provider.js';
+import { checkForUpdate, BUILD_STAMP } from './update.js';
 import { LLM_CONFIG } from './data/config.js';
 
 // Cuántas sugerencias se ven de entrada y cuántas suma «otras ideas».
@@ -25,6 +26,7 @@ const SESSION_KEY = 'nana.cooking_session';
 const state = {
   screen: 'home',      // pantalla visible: home|capture|pantry|cook|cooking|list|settings
   toast: '',           // aviso verde de Nana (flota sobre la barra de abajo)
+  updateReady: false,  // hay versión nueva lista, esperando a que termines lo que haces
   busy: '',            // qué está pensando Nana con Gemini: ''|capture|craving|ideas|photo|chat|test
   brainOn: llm.hasBrain(),   // ¿hay clave de Gemini guardada?
   keyHint: llm.keyHint(),    // «••••abcd» para mostrar en Ajustes
@@ -546,6 +548,31 @@ export async function finishCooking() {
 // «Mejor no»: salir de la sesión sin tocar la despensa.
 export function cancelCooking() {
   withSession(null, { finishing: null, screen: 'cook' });
+}
+
+/* ---------- Versión nueva de la app ---------- */
+
+// Llega cuando la versión nueva ya tomó el control (update.js).
+// Si no estás a media captura, la app se recarga sola. Si llevas algo
+// escrito o Nana está pensando, solo se avisa: recargar te lo borraría.
+export function onNewVersion() {
+  const midTask = state.captureDraft.trim() || state.listDraft.trim() || state.parsed.length || state.busy;
+  if (midTask) setState({ updateReady: true });
+  else location.reload();
+}
+
+export function applyUpdate() { location.reload(); }
+
+// Botón «Buscar versión nueva» de Ajustes.
+export async function lookForUpdate() {
+  setState({ settingsNote: 'Buscando versión nueva…' });
+  const result = await checkForUpdate();
+  const notes = {
+    updating: 'Encontré una versión nueva. Se instala en unos segundos y la app se recarga sola.',
+    current: `Ya tienes la versión más reciente (${BUILD_STAMP}).`,
+    none: 'No pude buscar: revisa tu internet e inténtalo otra vez.'
+  };
+  setState({ settingsNote: notes[result] });
 }
 
 /* ---------- Cerebro conectado (clave de Gemini) ---------- */

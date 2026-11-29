@@ -349,3 +349,15 @@ Registro cronológico del qué y el porqué. El estado actual vive en la entrada
 
 **Compuertas abiertas (no verificado):** nunca se probó con una clave real. Falta confirmar en el celular (a) que una clave nueva de AI Studio funciona desde la app — desde mayo de 2026 las claves nuevas son de tipo «auth key» y la documentación no dice si sirven desde una página web; (b) que el alias `gemini-flash-latest` responde y acepta imagen; (c) qué tan bien lee letra a mano; (d) el gesto de mantener presionado con el dedo (solo se simuló). Si (a) falla, el mensaje de Ajustes muestra lo que dijo Google y con eso se corrige.
 
+---
+
+## 2026-11-29 — El celular seguía en la versión vieja: actualización automática
+
+**Qué pasó:** tras publicar, el usuario reportó que la lista seguía sin dejar añadir y que «Probar conexión» no hacía nada. Ambos síntomas son de la versión anterior (ahí ese botón no tenía función y la lista no tenía campo): el sitio publicado ya servía la versión nueva, pero la app instalada no la había tomado.
+
+**Causa:** la app instalada guarda una copia de sí misma para abrir sin internet. La versión nueva se descarga en segundo plano, pero la pantalla ya abierta sigue siendo la vieja hasta que la app se cierra de verdad — y en Android salir con el botón de inicio no la cierra. Sin recarga, la versión vieja puede quedarse días. Error de proceso: se dio por buena la publicación revisando el sitio, no lo que el celular mostraba.
+
+**Cambios** (`src/update.js`): al volver al frente la app busca versión nueva; cuando la nueva toma el control se recarga sola, salvo que haya algo a medio escribir o Nana esté pensando — entonces muestra «Hay una versión nueva» con botón «Actualizar» para no borrar el borrador. Ajustes muestra la fecha y hora de la versión y un botón «Buscar versión nueva».
+
+**Validación:** con el build de producción servido en local: página abierta + versión nueva construida → «Buscar versión nueva» recarga sola en la nueva; con texto a medias aparece el aviso y el borrador sigue intacto; sin versión nueva no hay recargas ni avisos. **No probado en el celular.** Límite conocido: este arreglo solo empieza a funcionar cuando el celular cargue esta versión, y para eso hay que cerrar la app de verdad una última vez.
+

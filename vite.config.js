@@ -4,7 +4,14 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// Marca de versión: fecha y hora de construcción (hora del centro de México).
+// Se muestra en Ajustes para saber de un vistazo qué versión corre el celular.
+const buildStamp = new Date().toLocaleString('es-MX', {
+  timeZone: 'America/Mexico_City', dateStyle: 'medium', timeStyle: 'short'
+});
+
 export default defineConfig({
+  define: { __BUILD_STAMP__: JSON.stringify(buildStamp) },
   // Ruta base: en GitHub Pages la app vive en usuario.github.io/Nana/,
   // así que todos los assets deben resolverse bajo /Nana/. En desarrollo
   // (npm run dev) Vite la ignora y sirve desde la raíz.
